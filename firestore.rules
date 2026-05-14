@@ -1,0 +1,78 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isScouter() {
+      return isSignedIn() && userData().rol == 'scouter';
+    }
+
+    function isPadre() {
+      return isSignedIn() && userData().rol == 'padre';
+    }
+
+    function isJoven() {
+      return isSignedIn() && userData().rol == 'joven';
+    }
+
+    function isSelf(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isPadreDe(userId) {
+      return isPadre() && userId in userData().hijos;
+    }
+
+    // === USERS ===
+    match /users/{userId} {
+      allow read: if isSelf(userId) || isScouter() || isPadreDe(userId);
+      allow create: if isSelf(userId);
+      allow update: if isSelf(userId) || isScouter();
+      allow delete: if isScouter();
+    }
+
+    // === ACTIVIDADES ===
+    match /actividades/{actividadId} {
+      allow read: if isSignedIn();
+      allow write: if isScouter();
+    }
+
+    // === ASISTENCIA ===
+    match /asistencia/{actividadId}/registros/{userId} {
+      allow read: if isScouter() || isSelf(userId) || isPadreDe(userId);
+      allow write: if isScouter() || isSelf(userId) || isPadreDe(userId);
+    }
+
+    // === MATERIALES ===
+    match /materiales/{materialId} {
+      allow read: if isSignedIn();
+      allow write: if isScouter();
+    }
+
+    // === PRESTAMOS ===
+    match /prestamos/{prestamoId} {
+      allow read: if isScouter() || resource.data.userId == request.auth.uid;
+      allow write: if isScouter();
+    }
+
+    // === GASTOS ===
+    match /gastos/{gastoId} {
+      allow read, write: if isScouter();
+    }
+
+    // === FOTOS ===
+    match /fotos/{fotoId} {
+      allow read: if isSignedIn();
+      allow create: if isScouter();
+      allow update, delete: if isScouter();
+    }
+  }
+}

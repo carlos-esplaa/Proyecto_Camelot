@@ -1,0 +1,15 @@
+.claude/
+node_modules/
+.expo/
+dist/
+web-build/
+*.log
+.env
+.env.local
+.DS_Store
+lib/
+.firebase/
+firebase-debug.log
+*.tsbuildinfo
+.idea/
+.vscode/

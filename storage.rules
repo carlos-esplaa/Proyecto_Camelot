@@ -1,0 +1,31 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isScouter() {
+      return isSignedIn() &&
+        firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.rol == 'scouter';
+    }
+
+    // Carpeta temporal para OCR de facturas (Cloud Function la procesa y borra)
+    match /facturas-temp/{userId}/{fileName} {
+      allow read: if isSelf(userId) || isScouter();
+      allow write: if isScouter() && request.resource.size < 10 * 1024 * 1024;
+    }
+
+    // Buffer temporal para fotos antes de moverlas a Drive
+    match /fotos-temp/{actividadId}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isScouter() && request.resource.size < 20 * 1024 * 1024;
+    }
+
+    function isSelf(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+  }
+}
